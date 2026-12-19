@@ -1,6 +1,6 @@
 # image_set
 
-Images are not included in this repository. `main.py` expects:
+Images are not included in this repository. `python -m asd_model.main` expects:
 
 ```
 image_set/

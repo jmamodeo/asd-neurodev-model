@@ -18,13 +18,13 @@ requires-python = ">=3.11,<3.13"
 [project.optional-dependencies]
 test = ["pytest==8.0.2"]
 paper = ["Markdown==3.11.3", "weasyprint==70.0"]  # only to rebuild docs/paper/paper.pdf
-demo = ["streamlit==1.67.0", "pyarrow==17.0.0"]  # the interactive demo: streamlit run app.py (pyarrow 17 works with the pinned NumPy 1.26)
 lint = ["ruff==0.17.5"]  # ruff check . and ruff format --check . (settings below)
 
 [project.urls]
 Repository = "https://github.com/jmamodeo/asd-neurodev-model"
 
-# No console scripts on purpose: `python main.py` trains one network and `python reproduce.py` re-creates the paper's figures.
+# No console scripts on purpose: `python main.py` launches the Streamlit app, `python -m asd_model.main`
+# trains one network, and `python reproduce.py` re-creates the paper's figures.
 # The data, figures, tables and paper live in the repository, so install it editable: pip install -e .[test]
 
 [build-system]
@@ -32,7 +32,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "."]
+include = ["asd_model*", "app*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "asd_model.__version__" }  # CITATION.cff and the git tag must match (tests/test_metadata.py)
@@ -40,13 +41,17 @@ dependencies = { file = ["requirements.txt"] }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120
-src = ["src", "tests"]
+src = ["src", "app", "tests"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["asd_model", "app"]
 
 [tool.ruff.format]
-# John's hand-written modules keep his layout (aligned continuation lines, teaching comments); `ruff format` skips them
+# The hand-written modules keep their original layout (aligned continuation lines, teaching comments); `ruff format` skips them
 exclude = [
     "src/asd_model/main.py",
     "src/asd_model/neural_network.py",

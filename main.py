@@ -1,19 +1,54 @@
 #!/usr/bin/env python
-"""Trains and tests one network (the one way to run the model).
+"""Launch the Streamlit workbench.
 
-    python main.py [--learning-rate X] [--sessions N] [--wnt-delta X] [--ccl5-delta X]
+    python main.py
+    streamlit run main.py
 
-Needs the package installed once from the repository root: pip install -e .[test]
+``python main.py`` starts Streamlit when this process is not already inside a Streamlit runtime.
+``streamlit run main.py`` detects the active runtime and draws the app directly.
+The single-run command-line trainer is ``python -m asd_model.main``.
 """
 
-import runpy
+import os
+import sys
 
-try:
-    import asd_model.main  # noqa: F401  (checks that the package is installed)
-except ModuleNotFoundError as error:
-    if error.name != "asd_model":
-        raise
-    raise SystemExit("asd_model is not installed. From the repository root run: pip install -e .[test]") from error
+ROOT = os.path.dirname(os.path.abspath(__file__))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+
+def _in_streamlit_runtime():
+    """Return True when this process is already executing inside Streamlit."""
+    try:
+        from streamlit.runtime import exists
+    except ImportError:
+        return False
+    return exists()
+
+
+def _launch_streamlit():
+    """Start Streamlit against this file and forward any extra command-line arguments."""
+    try:
+        from streamlit.web.cli import main as streamlit_main
+    except ImportError as error:
+        raise SystemExit("streamlit is not installed. From the repository root run: pip install -e .") from error
+    sys.argv = ["streamlit", "run", os.path.abspath(__file__), *sys.argv[1:]]
+    raise SystemExit(streamlit_main())
+
+
+def _run_app():
+    """Import and draw the Streamlit workbench."""
+    try:
+        from app.ui import main
+    except ModuleNotFoundError as error:
+        if error.name not in ("app", "asd_model", "streamlit"):
+            raise
+        raise SystemExit(f"{error.name} is not installed. From the repository root run: pip install -e .") from error
+    main()
+
 
 if __name__ == "__main__":
-    runpy.run_module("asd_model.main", run_name="__main__")
+    if _in_streamlit_runtime():
+        _run_app()
+    else:
+        _launch_streamlit()
