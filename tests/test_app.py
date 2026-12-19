@@ -256,6 +256,13 @@ def test_static_serving_enabled_in_streamlit_config():
     assert config["server"]["enableStaticServing"] is True
 
 
+def test_streamlit_config_does_not_hardcode_headless_false():
+    config_path = os.path.join(ROOT, ".streamlit", "config.toml")
+    with open(config_path, "rb") as handle:
+        config = tomllib.load(handle)
+    assert config.get("server", {}).get("headless") is not False
+
+
 def test_static_paper_pdf_matches_docs_paper_byte_for_byte():
     source = os.path.join(ROOT, "docs", "paper", "paper.pdf")
     served = os.path.join(ROOT, "static", "paper.pdf")
