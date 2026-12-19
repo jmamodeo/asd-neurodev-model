@@ -30,7 +30,7 @@ from app.data import (
     run_live_condition,
 )
 from app.diagrams import plot_network_diagram
-from app.ui import METHODS_TO_CODE_URL, PAPER_PDF_URL, TAB_LAB, TAB_MODEL, TAB_PAPER
+from app.ui import TAB_LAB, TAB_PAPER
 from asd_model.neural_network import ASD_CCL5_DELTA, ASD_WNT_DELTA
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -123,7 +123,7 @@ def test_page_opens_with_lab_tab():
     app = new_app()
     assert not app.exception
     assert app.title[0].value
-    assert [tab.label for tab in app.tabs] == [TAB_LAB, TAB_PAPER, TAB_MODEL]
+    assert [tab.label for tab in app.tabs] == [TAB_LAB, TAB_PAPER]
     assert len(app.get("image")) >= 2
     assert listed_sizes(app) == demo_layer_sizes(0)
 
@@ -170,12 +170,12 @@ def test_all_tabs_render():
     app = new_app()
     assert not app.exception
     labels = [tab.label for tab in app.tabs]
-    assert labels == [TAB_LAB, TAB_PAPER, TAB_MODEL]
+    assert labels == [TAB_LAB, TAB_PAPER]
     markdown = " ".join(item.value for item in app.markdown)
     headers = " ".join(item.value for item in app.subheader)
     captions = " ".join(item.value or "" for item in app.caption)
     assert "Layer sizes:" in markdown
-    assert "Wnt / mTOR" in headers
+    assert "Training and held-out loss" in headers
     assert app.radio(key="paper_lr").value == 0.03
     assert "20 seeds" in captions
 
@@ -247,19 +247,15 @@ def test_static_paper_pdf_matches_docs_paper_byte_for_byte():
         assert served_file.read() == source_file.read()
 
 
-def test_open_paper_pdf_link_buttons_and_markdown_targets():
+def test_read_paper_link_button():
     app = new_app()
     assert not app.exception
-    buttons = [button for button in app.link_button if button.label == "Open paper (PDF)"]
-    assert len(buttons) >= 2
-    assert all(button.url == PAPER_PDF_URL for button in buttons)
-    assert PAPER_PDF_URL == "app/static/paper.pdf"
-    markdown = "\n".join(item.value for item in app.markdown)
-    assert "](docs/methods_to_code.md)" not in markdown
-    assert "](docs/paper/paper.pdf)" not in markdown
-    assert METHODS_TO_CODE_URL in markdown
-    assert f"]({PAPER_PDF_URL})" in markdown
-    assert any(button.label == "Download paper.pdf" for button in app.download_button)
+    buttons = [button for button in app.link_button if button.label == "Read paper"]
+    assert len(buttons) == 1
+    assert buttons[0].url == "app/static/paper.pdf"
+    assert not any(button.label == "Open paper (PDF)" for button in app.link_button)
+    assert not any(button.label == "Download paper.pdf" for button in app.download_button)
+    assert "Model & Paper" not in [tab.label for tab in app.tabs]
 
 
 @needs_images
