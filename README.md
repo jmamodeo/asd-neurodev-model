@@ -14,12 +14,12 @@ A Python neural-network model of how elevated Wnt and mTOR-activated CCL5 signal
 
 - [Background](#background)
 - [Quick start](#quick-start)
-- [`main.py` or `reproduce.py`?](#mainpy-or-reproducepy)
+- [App, CLI, or `reproduce.py`?](#app-cli-or-reproducepy)
 - [How the model works](#how-the-model-works)
 - [Repository map](#repository-map)
 - [Installation](#installation)
 - [Data](#data)
-- [Running one network (`main.py`)](#running-one-network-mainpy)
+- [Running one network (`python -m asd_model.main`)](#running-one-network-python--m-asd_modelmain)
 - [Reproducing the paper's figures and tables (`reproduce.py`)](#reproducing-the-papers-figures-and-tables-reproducepy)
 - [Methods-to-code map](#methods-to-code-map)
 - [Tests](#tests)
@@ -34,47 +34,50 @@ ASD is a heterogeneous neurodevelopmental disorder, and vision is one of the sen
 
 The paper uses visual processing as a base to examine the effect of both proteins at ASD levels in a neural network, as a way to study population dynamics rather than only single cells. It reports that both perturbations slow the reduction of training loss, that the two together slow it more than the sum of their separate effects, and that held-out classification accuracy stays near chance because the image sets are very small.
 
-## Usage
+## Quick start
 
-There is one way to do each task. Run every command from the repository root, in a virtual environment (Python 3.11; 3.12 also works with the pinned versions). The runtime pins live in `requirements.txt`; `pyproject.toml` reads them, so `pip install -e .[test]` is the one install command (not a separate `pip install -r requirements.txt` route).
+The Streamlit workbench is the main way to explore the model. Run every command from the repository root, in a virtual environment (Python 3.11; 3.12 also works with the pinned versions). The runtime pins live in `requirements.txt`; `pyproject.toml` reads them, so `pip install -e .` installs everything needed to launch the app (not a separate `pip install -r requirements.txt` route). Use `pip install -e .[test]` when you also want pytest.
 
 ```bash
 git clone https://github.com/jmamodeo/asd-neurodev-model.git
 cd asd-neurodev-model
 python3.11 -m venv venv && source venv/bin/activate
-pip install -e .[test]
+pip install -e .
+python main.py
 ```
+
+`python main.py` and `streamlit run main.py` both open the same app. The default view is the **Control** preset (`wnt_delta = 0`, `ccl5_delta = 0`) with uniform 100-unit hidden layers.
+
+![Streamlit workbench on the Control preset, showing a flat 100-unit hidden-layer network](figures/demo_control.png)
+
+*The app opens on Control: every hidden layer stays the same width as the input. The network flares out only when Wnt is increased, because each hidden layer grows by `(1 + wnt_delta)` over the previous layer.*
+
+The live lab trains a smaller illustration network (input size 100) on the 24 CIFAR-10 images in `demo_images/` (Krizhevsky, A. (2009). Learning Multiple Layers of Features from Tiny Images). That live network is not the paper's 900-wide, 100-session, 20-seed runs; those results are on the Paper Results tab, read from the shipped bundles.
 
 | Task | The one command |
 |---|---|
-| Install (once) | `pip install -e .[test]` |
-| Train and test one network | `python main.py` (needs images in `image_set/`, see [Data](#data); options: `--learning-rate`, `--sessions`, `--wnt-delta`, `--ccl5-delta`) |
-| Download CIFAR-10 images for `main.py` (optional, [Data](#data)) | `python scripts/fetch_cifar10.py` |
+| Install (once) | `pip install -e .` (add `[test]` for pytest) |
+| Open the Streamlit workbench | `python main.py` or `streamlit run main.py` |
+| Train and test one network | `python -m asd_model.main` (needs images in `image_set/`, see [Data](#data); options: `--learning-rate`, `--sessions`, `--wnt-delta`, `--ccl5-delta`) |
+| Download CIFAR-10 images for the CLI (optional, [Data](#data)) | `python scripts/fetch_cifar10.py` |
 | Re-create every figure and table of the paper (about 30 seconds) | `python reproduce.py` |
 | Re-create one figure or table | `python scripts/figures/<name>.py` (script names are in the [figure table](#reproducing-the-papers-figures-and-tables-reproducepy)) |
-| Run the tests | `pytest` |
+| Run the tests | `pip install -e .[test]`, then `pytest` |
 | Check the code style | `pip install -e .[lint]`, then `ruff check . && ruff format --check .` |
 | Rebuild the paper PDF | `pip install -e .[paper]`, then `python docs/paper/build_paper.py` |
-| Run the interactive demo | `pip install -e .[demo]`, then `streamlit run app.py` |
-
-The demo shows the mechanism live (network diagram and release-map histogram that follow the Wnt and CCL5 sliders), the paper's results from `reproduce_data/`, and a button that trains the four conditions on a smaller illustration network (input size 100, 50 sessions). That live network is not the paper's 900-wide, 100-session, 20-seed runs; those results are shown from the shipped bundles. The live training uses the 24 CIFAR-10 images in `demo_images/` (Krizhevsky, A. (2009). Learning Multiple Layers of Features from Tiny Images).
-
-![Interactive Streamlit demo on the Control preset, showing a flat 100-unit hidden-layer network and a release-map histogram](figures/demo_control.png)
-
-*The interactive demo opens on Control (`wnt_delta = 0`, `ccl5_delta = 0`): every hidden layer stays the same width as the input. The network flares out only when Wnt is increased, because each hidden layer grows by `(1 + wnt_delta)` over the previous layer.*
 
 Command-line options are spelled out in full; abbreviations are rejected. `reproduce.py` and the figure scripts take the same options: `--quick`, `--retrain`, `--workers N`, `--seeds N`, `--sessions N`, `--original-images DIR` and `--no-fetch` (described [below](#reproducing-the-papers-figures-and-tables-reproducepy)).
 
-## `main.py` or `reproduce.py`?
+## App, CLI, or `reproduce.py`?
 
-| | `python main.py` | `python reproduce.py` |
-|---|---|---|
-| Purpose | Train and test **one** network and watch it learn. The simple, readable way to use the model. | Re-create **everything in the paper**: 4 conditions x 20 seeds x 2 image sets, statistics, tables, figures. |
-| Needs images | Yes, in `image_set/` ([Data](#data)) | No. It re-analyzes the finished runs shipped in `reproduce_data/`. Images are only needed with `--retrain`. |
-| Random seed | None (runs differ) | Fixed (reruns are identical on the same library versions) |
-| Output | Printed loss per session and accuracy, `results/<date> results/training_loss_plot.png` and `training_loss_table.xlsx` | `figures/` and `tables/` |
-| Runtime | Seconds to minutes | About 30 seconds from the shipped runs; 2-3 hours per learning rate with `--retrain` |
-| Code path | `visual_input.py`, `neural_network.py`, `network_tuning.py`, `loss_outputs.py` in `src/asd_model/` | `src/asd_model/reproduce.py`, which calls `experiment.py` (runs the same `NeuralNetwork` class), `paper_analysis.py` and `model_figures.py` |
+| | `python main.py` | `python -m asd_model.main` | `python reproduce.py` |
+|---|---|---|---|
+| Purpose | Open the Streamlit workbench: live lab, paper results, and the model overview. | Train and test **one** network and watch it learn. | Re-create **everything in the paper**: 4 conditions x 20 seeds x 2 image sets, statistics, tables, figures. |
+| Needs images | No. Live training uses the 24 images in `demo_images/`. | Yes, in `image_set/` ([Data](#data)) | No. It re-analyzes the finished runs shipped in `reproduce_data/`. Images are only needed with `--retrain`. |
+| Random seed | Set in the sidebar for live runs | None (runs differ) | Fixed (reruns are identical on the same library versions) |
+| Output | Interactive figures, metrics, and the paper tables | Printed loss per session and accuracy, `results/<date> results/training_loss_plot.png` and `training_loss_table.xlsx` | `figures/` and `tables/` |
+| Runtime | Seconds to open; live training takes seconds to a minute | Seconds to minutes | About 30 seconds from the shipped runs; 2-3 hours per learning rate with `--retrain` |
+| Code path | `main.py` launches `app/`; the live lab calls the same `NeuralNetwork` class | `visual_input.py`, `neural_network.py`, `network_tuning.py`, `loss_outputs.py` in `src/asd_model/` | `src/asd_model/reproduce.py`, which calls `experiment.py` (runs the same `NeuralNetwork` class), `paper_analysis.py` and `model_figures.py` |
 
 ## How the model works
 
@@ -85,28 +88,33 @@ Command-line options are spelled out in full; abbreviations are rejected. `repro
 - **Release maps in training and testing.** The release maps multiply the weights in both the forward and the backward pass, and the same distribution is used for training and testing (`use_release_maps` defaults to `True`).
 - **Accuracy** is the highest-probability output node compared with the label, on held-out test images (chance = 25% with four classes).
 
-Values used in the paper for ASD: `wnt_delta` = 0.41859 and `ccl5_delta` = 0.40467 (fold changes of 1.41859 and 1.40467 relative to normal). The paper's runs used `image_vector_size` 900 and 100 sessions, whereas `main.py` defaults to an `image_vector_size` of 400.
+Values used in the paper for ASD: `wnt_delta` = 0.41859 and `ccl5_delta` = 0.40467 (fold changes of 1.41859 and 1.40467 relative to normal). The paper's runs used `image_vector_size` 900 and 100 sessions, whereas the CLI (`python -m asd_model.main`) defaults to an `image_vector_size` of 400.
 
 ## Repository map
 
 ```
-src/asd_model/          The package
-  main.py               The code run by `python main.py`: trains and tests one network
+src/asd_model/          The scientific package (model and paper reproduction; no Streamlit code)
+  main.py               The code run by `python -m asd_model.main`: trains and tests one network
   neural_network.py     The NeuralNetwork class: layers, forward pass, backprop, training, testing
   network_tuning.py     Release maps (CCL5), sigmoid and softmax
   visual_input.py       Image loading and label encoding
-  loss_outputs.py       Loss plot and spreadsheet written by main.py
+  loss_outputs.py       Loss plot and spreadsheet written by the CLI
   reproduce.py          The code run by `python reproduce.py`: re-creates every paper figure and table
   experiment.py         One seeded run (condition, seed) used by reproduce.py
   paper_analysis.py     Statistics, tables and Figures 3-6, S1-S3
   model_figures.py      Figures 1 and 2 (model schematic, release-map distributions)
-  app.py                The demo page and its helpers, run by `streamlit run app.py`
-main.py, reproduce.py   The two commands you run (they start the package code above)
-app.py                  The command that starts the interactive demo
-demo_images/            The 24 CIFAR-10 images used by the demo's live training
-.streamlit/             Streamlit theme and settings for the demo
+app/                    The Streamlit workbench
+  ui.py                 Page layout, tabs and controls (`main()`)
+  data.py               Demo images, live training, cached paper-result loaders
+  diagrams.py           Network diagram and release-map histogram
+  plots.py              Live and paper figures
+  paper_results.py      Tables and interaction summaries from the shipped paper files
+main.py                 Canonical entry point: `python main.py` or `streamlit run main.py`
+reproduce.py            Re-creates the paper's figures and tables
+demo_images/            The 24 CIFAR-10 images used by the app's live training
+.streamlit/             Streamlit theme and settings
 scripts/figures/        One script per figure or table (fig1 ... fig6, figs1 ... figs3, tables)
-scripts/fetch_cifar10.py  Downloads CIFAR-10 and writes the image subset main.py expects
+scripts/fetch_cifar10.py  Downloads CIFAR-10 and writes the image subset the CLI expects
 reproduce_data/         The finished runs behind the paper (4 conditions x 20 seeds x 2 image sets)
 figures/, tables/       Generated figures and tables (committed)
 docs/paper/             Paper (PDF and Markdown source), analysis plan, references, PDF build script
@@ -114,26 +122,26 @@ docs/methods_to_code.md Which function implements which step of the paper's Meth
 tests/                  pytest tests (conftest.py has the fixture that writes random test images)
 requirements.txt        Pinned runtime dependencies (read by pyproject.toml)
 pyproject.toml          Package metadata, ruff settings
-image_set/, results/    Empty folders for your images and for main.py output
+image_set/, results/    Empty folders for CLI images and CLI output
 ```
 
 ## Installation
 
-Python 3.11 is the version used in the paper. The pinned package versions were verified to run `main.py` and `reproduce.py` end to end on Python 3.11 (the tests also pass on 3.12). Current seaborn and pandas releases also run `main.py`, but the pinned versions are the ones the paper's results were produced with.
+Python 3.11 is the version used in the paper. The pinned package versions were verified to run the Streamlit app, the CLI and `reproduce.py` end to end on Python 3.11 (the tests also pass on 3.12). Current seaborn and pandas releases also run the CLI, but the pinned versions are the ones the paper's results were produced with.
 
-Install the package in editable mode from the repository root. This puts `asd_model` on the import path and installs the pinned dependencies (the runtime pins live in `requirements.txt`, which `pyproject.toml` reads):
+Install the package in editable mode from the repository root. This puts `asd_model` and `app` on the import path and installs the pinned dependencies (the runtime pins live in `requirements.txt`, which `pyproject.toml` reads):
 
 ```bash
 python3.11 -m venv venv
 source venv/bin/activate
-pip install -e .[test]      # [test] adds pytest; the pinned dependencies are always installed
+pip install -e .            # Streamlit and the scientific pins; add [test] for pytest
 ```
 
-Editable mode matters: the shipped runs, figures, tables and paper live in the repository and are found relative to it. The commands that write outputs (`reproduce.py`, the figure scripts) always write to the repository's `figures/` and `tables/`, wherever you run them from. `main.py` reads `image_set/` and writes `results/` in the folder you run it from.
+Editable mode matters: the shipped runs, figures, tables and paper live in the repository and are found relative to it. The commands that write outputs (`reproduce.py`, the figure scripts) always write to the repository's `figures/` and `tables/`, wherever you run them from. The CLI reads `image_set/` and writes `results/` in the folder you run it from.
 
 ## Data
 
-The repository does not ship images. `main.py` expects:
+The repository does not ship the CLI image set. `python -m asd_model.main` expects:
 
 ```
 image_set/
@@ -141,7 +149,7 @@ image_set/
   test_subset/<class>/
 ```
 
-Class folder names must match `class_list` in `main.py` (default: `trucks`, `dogs`, `cats`, `cars`).
+Class folder names must match `class_list` in `src/asd_model/main.py` (default: `trucks`, `dogs`, `cats`, `cars`).
 
 **Option A: CIFAR-10.** Run
 
@@ -157,14 +165,14 @@ Citation: Krizhevsky, A. (2009). Learning Multiple Layers of Features from Tiny 
 
 The paper's own image set (small web images) is not redistributed here.
 
-## Running one network (`main.py`)
+## Running one network (`python -m asd_model.main`)
 
 From the repository root:
 
 ```bash
-python main.py                                            # control network
-python main.py --wnt-delta 0.41859 --ccl5-delta 0.40467   # both perturbations at ASD levels
-python main.py --learning-rate 0.1 --sessions 50          # other learning rate, fewer sessions
+python -m asd_model.main                                            # control network
+python -m asd_model.main --wnt-delta 0.41859 --ccl5-delta 0.40467   # both perturbations at ASD levels
+python -m asd_model.main --learning-rate 0.1 --sessions 50          # other learning rate, fewer sessions
 ```
 
 Command-line options: `--learning-rate` (default 0.03), `--sessions` (default 100), `--wnt-delta` and `--ccl5-delta` (fold change above normal, default 0).
@@ -197,7 +205,7 @@ Outputs:
 - Held-out accuracy (output-based) is printed.
 - `results/<YYYY-MM-DD HHhMMm> results/` contains `training_loss_plot.png` and `training_loss_table.xlsx`.
 
-`main.py` sets no random seed, so runs differ; `reproduce.py` uses fixed seeds. The paper's runs used `image_vector_size` 900 and 100 sessions, whereas `main.py` defaults to 400.
+The CLI sets no random seed, so runs differ; `reproduce.py` uses fixed seeds. The paper's runs used `image_vector_size` 900 and 100 sessions, whereas the CLI defaults to 400.
 
 ## Reproducing the paper's figures and tables (`reproduce.py`)
 
@@ -246,7 +254,7 @@ The tests check the model's learning rules, that a short training run writes its
 
 ## Code style
 
-The code follows PEP 8 naming (snake_case functions and variables, CapWords classes, UPPER_SNAKE constants, lowercase module names), numpy-style docstrings, double quotes and a 120-column limit. [Ruff](https://docs.astral.sh/ruff/) checks this (`pip install -e .[lint]`, then `ruff check . && ruff format --check .`; settings are in `pyproject.toml` and the same check runs on GitHub Actions). The modules written by hand (`main.py`, `neural_network.py`, `network_tuning.py`, `visual_input.py`, `loss_outputs.py` in `src/asd_model/`) keep their original layout and teaching comments and are skipped by `ruff format`.
+The code follows PEP 8 naming (snake_case functions and variables, CapWords classes, UPPER_SNAKE constants, lowercase module names), numpy-style docstrings, double quotes and a 120-column limit. [Ruff](https://docs.astral.sh/ruff/) checks this (`pip install -e .[lint]`, then `ruff check . && ruff format --check .`; settings are in `pyproject.toml` and the same check runs on GitHub Actions). The hand-written modules (`main.py`, `neural_network.py`, `network_tuning.py`, `visual_input.py`, `loss_outputs.py` in `src/asd_model/`) keep their original layout and teaching comments and are skipped by `ruff format`.
 
 ## Results at a glance
 

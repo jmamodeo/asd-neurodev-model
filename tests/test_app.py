@@ -1,4 +1,6 @@
 import os
+import runpy
+import sys
 
 import matplotlib
 
@@ -9,7 +11,7 @@ import pytest
 from matplotlib.figure import Figure
 from streamlit.testing.v1 import AppTest
 
-from asd_model.app import (
+from app.data import (
     DEFAULT_PRESET,
     DEMO_CLASS_NAMES,
     DEMO_IMAGE_VECTOR_SIZE,
@@ -19,13 +21,19 @@ from asd_model.app import (
     demo_images_available,
     demo_layer_sizes,
     load_demo_images,
+    load_per_run_table,
+    load_run_bundle,
+    load_statistics,
     make_demo_release_sampler,
-    plot_network_diagram,
+    run_live_comparison,
     run_live_condition,
 )
+from app.diagrams import plot_network_diagram
+from app.ui import TAB_LAB, TAB_MODEL, TAB_PAPER
 from asd_model.neural_network import ASD_CCL5_DELTA, ASD_WNT_DELTA
 
-APP_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP_PATH = os.path.join(ROOT, "main.py")
 needs_images = pytest.mark.skipif(not demo_images_available(), reason="demo_images/ has no PNG files")
 
 
@@ -100,10 +108,21 @@ def test_run_live_condition_keys_and_repeatability():
     assert first["train_loss"] == again["train_loss"]
 
 
-def test_page_opens_with_mechanism_pane():
+def test_paper_files_load_from_the_repository():
+    runs = load_run_bundle(0.03)
+    stats = load_statistics(0.03)
+    per_run = load_per_run_table(0.03)
+    assert len(runs) == 160
+    assert stats["tag"] == "lr0.03"
+    assert len(per_run) == 160
+    assert set(per_run.data) == {"cifar3", "original"}
+
+
+def test_page_opens_with_lab_tab():
     app = new_app()
     assert not app.exception
     assert app.title[0].value
+    assert [tab.label for tab in app.tabs] == [TAB_LAB, TAB_PAPER, TAB_MODEL]
     assert len(app.get("image")) >= 2
     assert listed_sizes(app) == demo_layer_sizes(0)
 
@@ -146,11 +165,74 @@ def test_wnt_slider_grows_hidden_layers():
     assert all(a > b for a, b in zip(after[1:-1], before[1:-1]))
 
 
+def test_all_tabs_render():
+    app = new_app()
+    assert not app.exception
+    labels = [tab.label for tab in app.tabs]
+    assert labels == [TAB_LAB, TAB_PAPER, TAB_MODEL]
+    markdown = " ".join(item.value for item in app.markdown)
+    headers = " ".join(item.value for item in app.subheader)
+    captions = " ".join(item.value or "" for item in app.caption)
+    assert "Layer sizes:" in markdown
+    assert "Wnt / mTOR" in headers
+    assert app.radio(key="paper_lr").value == 0.03
+    assert "20 seeds" in captions
+
+
 @needs_images
 def test_tiny_live_run():
     app = new_app()
-    app.number_input[0].set_value(2).run()
+    app.number_input(key="sessions").set_value(2).run()
     next(b for b in app.button if b.label.startswith("Run four")).click().run()
     assert not app.exception
     assert "live_results" in app.session_state
     assert set(app.session_state["live_results"]) == {"control", "ccl5", "wnt", "both"}
+
+
+@needs_images
+def test_train_current_settings():
+    app = new_app()
+    app.number_input(key="sessions").set_value(2).run()
+    next(b for b in app.button if b.label == "Train current settings").click().run()
+    assert not app.exception
+    assert "live_current" in app.session_state
+    assert app.session_state["live_current"]["layer_sizes"] == [100, 100, 100, 100, 100, 4]
+
+
+def test_main_py_draws_the_app_inside_streamlit(monkeypatch):
+    called = {}
+
+    def fake_main():
+        called["drawn"] = True
+
+    monkeypatch.setattr("streamlit.runtime.exists", lambda: True)
+    monkeypatch.setattr("app.ui.main", fake_main)
+    runpy.run_path(APP_PATH, run_name="__main__")
+    assert called.get("drawn") is True
+
+
+def test_python_main_launches_streamlit_and_forwards_arguments(monkeypatch):
+    captured = {}
+
+    def fake_streamlit_main():
+        captured["argv"] = list(sys.argv)
+        return 0
+
+    monkeypatch.setattr("streamlit.runtime.exists", lambda: False)
+    monkeypatch.setattr("streamlit.web.cli.main", fake_streamlit_main)
+    monkeypatch.setattr(sys, "argv", ["main.py", "--server.port", "8599"])
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_path(APP_PATH, run_name="__main__")
+    assert exited.value.code == 0
+    assert captured["argv"][0] == "streamlit"
+    assert captured["argv"][1] == "run"
+    assert captured["argv"][2].endswith("main.py")
+    assert captured["argv"][3:] == ["--server.port", "8599"]
+
+
+@needs_images
+def test_live_comparison_returns_four_conditions():
+    results, networks = run_live_comparison(1, 0.03, 0)
+    assert set(results) == {"control", "ccl5", "wnt", "both"}
+    assert set(networks) == set(results)
+    assert results["control"]["layer_sizes"] == [100, 100, 100, 100, 100, 4]

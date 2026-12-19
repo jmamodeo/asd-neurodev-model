@@ -49,20 +49,22 @@ def test_loss_plot_and_table_are_written_to_one_results_folder(tmp_path, monkeyp
     assert sorted(p.name for p in out[0].iterdir()) == ["training_loss_plot.png", "training_loss_table.xlsx"]
 
 
-def _run_main(*arguments):
+def _run_cli(*arguments):
     root = pathlib.Path(__file__).resolve().parents[1]
-    return subprocess.run([sys.executable, "main.py", *arguments], capture_output=True, text=True, cwd=root)
+    return subprocess.run(
+        [sys.executable, "-m", "asd_model.main", *arguments], capture_output=True, text=True, cwd=root
+    )
 
 
-def test_main_py_is_the_command_line():
-    """`python main.py --help` lists the options; `--learning-rate` is the only spelling for the learning rate."""
-    result = _run_main("--help")
+def test_cli_is_the_command_line():
+    """`python -m asd_model.main --help` lists the options; `--learning-rate` is the only learning-rate spelling."""
+    result = _run_cli("--help")
     assert result.returncode == 0 and "--wnt-delta" in result.stdout
     assert "--learning-rate" in result.stdout and "--lr " not in result.stdout
 
 
-def test_main_py_rejects_old_and_abbreviated_flags():
+def test_cli_rejects_old_and_abbreviated_flags():
     """Only the full flag names are accepted: no `--lr` alias and no abbreviations such as `--learning`."""
     for flag in ("--lr", "--learning", "--sess"):
-        result = _run_main(flag, "1")
+        result = _run_cli(flag, "1")
         assert result.returncode == 2 and f"unrecognized arguments: {flag}" in result.stderr, flag

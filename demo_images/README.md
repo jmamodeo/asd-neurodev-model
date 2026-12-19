@@ -1,6 +1,6 @@
 # Demo images
 
-The 24 small PNG images used by the live training pane of the demo (`streamlit run app.py`).
+The 24 small PNG images used by the live training pane of the Streamlit app (`python main.py` or `streamlit run main.py`).
 They are a 3-train / 3-test subset of CIFAR-10 for each of `trucks`, `dogs`, `cats` and `cars`
 (automobile is mapped to `cars`).
 
