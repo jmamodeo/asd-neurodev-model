@@ -200,6 +200,24 @@ def test_train_current_settings():
     assert app.session_state["live_current"]["layer_sizes"] == [100, 100, 100, 100, 100, 4]
 
 
+def test_main_py_puts_src_on_sys_path_and_packages_txt_lists_opencv_libs():
+    src = os.path.join(ROOT, "src")
+    saved_path = list(sys.path)
+    try:
+        sys.path[:] = [entry for entry in sys.path if os.path.abspath(entry or os.getcwd()) != src]
+        assert src not in sys.path
+        runpy.run_path(APP_PATH, run_name="streamlit_cloud_path_setup")
+        assert src in sys.path
+    finally:
+        sys.path[:] = saved_path
+
+    packages_path = os.path.join(ROOT, "packages.txt")
+    with open(packages_path, encoding="utf-8") as handle:
+        packages = [line.strip() for line in handle if line.strip() and not line.lstrip().startswith("#")]
+    assert "libgl1" in packages
+    assert "libglib2.0-0" in packages
+
+
 def test_main_py_draws_the_app_inside_streamlit(monkeypatch):
     called = {}
 
