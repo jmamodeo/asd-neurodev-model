@@ -56,6 +56,8 @@ from asd_model.paper_analysis import IMAGE_SET_LABELS, LN4
 TAB_LAB = "Live Model & Network Lab"
 TAB_PAPER = "Paper Results (20-Seed Benchmark)"
 TAB_MODEL = "Model & Paper"
+PAPER_PDF_URL = "app/static/paper.pdf"
+METHODS_TO_CODE_URL = "https://github.com/jmamodeo/asd-neurodev-model/blob/main/docs/methods_to_code.md"
 
 PAGE_CSS = """
 <style>
@@ -372,7 +374,7 @@ def _model_tab():
     )
     st.subheader("Methods-to-code map")
     st.markdown(
-        """
+        f"""
 | Step | Code |
 |---|---|
 | Image loading and one-hot labels | `src/asd_model/visual_input.py` |
@@ -383,23 +385,25 @@ def _model_tab():
 | Statistics, tables, Figures 3–6 and S1–S3 | `src/asd_model/paper_analysis.py` |
 | Figures 1 and 2 | `src/asd_model/model_figures.py` |
 | Re-create every paper figure and table | `python reproduce.py` |
-| Full map | [`docs/methods_to_code.md`](docs/methods_to_code.md) |
+| Full map | [`docs/methods_to_code.md`]({METHODS_TO_CODE_URL}) |
         """
     )
     st.subheader("How to run the model")
     st.markdown(
-        """
+        f"""
 - **This app:** `python main.py` or `streamlit run main.py`
 - **One network from the command line:** `python -m asd_model.main`
   with optional `--learning-rate`, `--sessions`, `--wnt-delta` and `--ccl5-delta`
   (needs images in `image_set/`; see the README)
 - **Full paper reproduction:** `python reproduce.py` (re-analyzes the shipped 20-seed runs in about 30 seconds)
-- **Paper PDF:** [`docs/paper/paper.pdf`](docs/paper/paper.pdf)
+- **Paper PDF:** [paper.pdf]({PAPER_PDF_URL})
         """
     )
-    if os.path.exists(PAPER_PDF):
-        with open(PAPER_PDF, "rb") as handle:
-            st.download_button("Download paper.pdf", handle, file_name="paper.pdf", mime="application/pdf")
+    with st.container(horizontal=True):
+        st.link_button("Open paper (PDF)", PAPER_PDF_URL)
+        if os.path.exists(PAPER_PDF):
+            with open(PAPER_PDF, "rb") as handle:
+                st.download_button("Download paper.pdf", handle, file_name="paper.pdf", mime="application/pdf")
     st.caption(
         "Marri & Amodeo (2023). Modeling the effects of the Wnt and mTOR signaling pathways on ASD-impacted "
         "visual processing using neural networks to reflect population dynamics."
@@ -423,6 +427,7 @@ def main():
         "illustration; the paper tab shows the published 20-seed results.</p>",
         unsafe_allow_html=True,
     )
+    st.link_button("Open paper (PDF)", PAPER_PDF_URL)
     wnt_delta, ccl5_delta, learning_rate, sessions, seed = _sidebar()
     highlight = PRESET_CONDITIONS.get(matching_preset(wnt_delta, ccl5_delta))
     lab, paper, model = st.tabs([TAB_LAB, TAB_PAPER, TAB_MODEL])

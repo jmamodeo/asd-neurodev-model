@@ -1,6 +1,7 @@
 import os
 import runpy
 import sys
+import tomllib
 
 import matplotlib
 
@@ -29,7 +30,7 @@ from app.data import (
     run_live_condition,
 )
 from app.diagrams import plot_network_diagram
-from app.ui import TAB_LAB, TAB_MODEL, TAB_PAPER
+from app.ui import METHODS_TO_CODE_URL, PAPER_PDF_URL, TAB_LAB, TAB_MODEL, TAB_PAPER
 from asd_model.neural_network import ASD_CCL5_DELTA, ASD_WNT_DELTA
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -228,6 +229,37 @@ def test_python_main_launches_streamlit_and_forwards_arguments(monkeypatch):
     assert captured["argv"][1] == "run"
     assert captured["argv"][2].endswith("main.py")
     assert captured["argv"][3:] == ["--server.port", "8599"]
+
+
+def test_static_serving_enabled_in_streamlit_config():
+    config_path = os.path.join(ROOT, ".streamlit", "config.toml")
+    with open(config_path, "rb") as handle:
+        config = tomllib.load(handle)
+    assert config["server"]["enableStaticServing"] is True
+
+
+def test_static_paper_pdf_matches_docs_paper_byte_for_byte():
+    source = os.path.join(ROOT, "docs", "paper", "paper.pdf")
+    served = os.path.join(ROOT, "static", "paper.pdf")
+    assert os.path.isfile(source)
+    assert os.path.isfile(served)
+    with open(served, "rb") as served_file, open(source, "rb") as source_file:
+        assert served_file.read() == source_file.read()
+
+
+def test_open_paper_pdf_link_buttons_and_markdown_targets():
+    app = new_app()
+    assert not app.exception
+    buttons = [button for button in app.link_button if button.label == "Open paper (PDF)"]
+    assert len(buttons) >= 2
+    assert all(button.url == PAPER_PDF_URL for button in buttons)
+    assert PAPER_PDF_URL == "app/static/paper.pdf"
+    markdown = "\n".join(item.value for item in app.markdown)
+    assert "](docs/methods_to_code.md)" not in markdown
+    assert "](docs/paper/paper.pdf)" not in markdown
+    assert METHODS_TO_CODE_URL in markdown
+    assert f"]({PAPER_PDF_URL})" in markdown
+    assert any(button.label == "Download paper.pdf" for button in app.download_button)
 
 
 @needs_images
