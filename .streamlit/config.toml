@@ -14,3 +14,4 @@ gatherUsageStats = false
 
 [server]
 headless = false
+enableStaticServing = true

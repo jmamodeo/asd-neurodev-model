@@ -1,9 +1,7 @@
-"""Streamlit workbench: live network lab, paper results, and the model/paper overview.
+"""Streamlit workbench: live network lab and paper results.
 
 Started from the repository root with ``python main.py`` or ``streamlit run main.py``.
 """
-
-import os
 
 import pandas as pd
 import streamlit as st
@@ -16,7 +14,6 @@ from app.data import (
     DIAGRAM_SHAPE_CAPTION,
     LEARNING_RATES,
     LIVE_SESSION_CAP,
-    PAPER_PDF,
     PRESET_CONDITIONS,
     PRESETS,
     demo_images_available,
@@ -55,7 +52,6 @@ from asd_model.paper_analysis import IMAGE_SET_LABELS, LN4
 
 TAB_LAB = "Live Model & Network Lab"
 TAB_PAPER = "Paper Results (20-Seed Benchmark)"
-TAB_MODEL = "Model & Paper"
 
 PAGE_CSS = """
 <style>
@@ -344,68 +340,6 @@ def _paper_tab(highlight):
     st.dataframe(per_run_display_table(bundle["per_run"], image_set), hide_index=True, height=320)
 
 
-def _model_tab():
-    st.subheader("Wnt / mTOR–CCL5 mechanism")
-    st.markdown(
-        "ASD is associated with elevated Wnt signaling and with mTOR-driven CCL5 release. In this model, "
-        "Wnt is a layer-growth rule that adds units and connections; CCL5 is a stochastic synaptic gain "
-        "applied to every weight. Both perturbations slow the fall of training loss, and together they slow "
-        "it more than the sum of their separate effects. Held-out accuracy stays near chance because each "
-        "image set has only three training and three test images per class, so the result is about learning "
-        "speed rather than classification."
-    )
-    st.subheader("Equations")
-    st.markdown(
-        """
-- **Visual input.** Each image is converted to grayscale, resized to a square of side `sqrt(n)`, scaled to
-  `[0, 1]`, and flattened to a vector of length `n` (`n = 900` in the paper; `n = 100` in the live lab).
-- **Wnt layer growth.** Hidden layers start equal to the input width. With fold change `wnt_delta`,
-  `n_next = n_prev + int(n_prev * wnt_delta)`. Control (`wnt_delta = 0`) keeps every hidden layer at the
-  input width. The paper's ASD value is `wnt_delta = 0.41859`.
-- **CCL5 release maps.** For every weight matrix, a release map `M` is drawn independently on each pass:
-  `M_ij = Poisson(100 * (1 + ccl5_delta)) / 100`. Effective weights are `W * M`. The paper's ASD value is
-  `ccl5_delta = 0.40467`.
-- **Forward pass.** Hidden units use a sigmoid; the output is a softmax over four classes.
-- **Loss.** Cross-entropy between the softmax output and the one-hot label. Gradients are clipped to a global
-  norm of 1.0. The default learning rate is 0.03.
-        """
-    )
-    st.subheader("Methods-to-code map")
-    st.markdown(
-        """
-| Step | Code |
-|---|---|
-| Image loading and one-hot labels | `src/asd_model/visual_input.py` |
-| Layer sizes, Wnt growth, training and testing | `src/asd_model/neural_network.py` |
-| Release maps, sigmoid, softmax | `src/asd_model/network_tuning.py` |
-| Loss plot and spreadsheet for one CLI run | `src/asd_model/loss_outputs.py` |
-| One seeded paper run | `src/asd_model/experiment.py` |
-| Statistics, tables, Figures 3–6 and S1–S3 | `src/asd_model/paper_analysis.py` |
-| Figures 1 and 2 | `src/asd_model/model_figures.py` |
-| Re-create every paper figure and table | `python reproduce.py` |
-| Full map | [`docs/methods_to_code.md`](docs/methods_to_code.md) |
-        """
-    )
-    st.subheader("How to run the model")
-    st.markdown(
-        """
-- **This app:** `python main.py` or `streamlit run main.py`
-- **One network from the command line:** `python -m asd_model.main`
-  with optional `--learning-rate`, `--sessions`, `--wnt-delta` and `--ccl5-delta`
-  (needs images in `image_set/`; see the README)
-- **Full paper reproduction:** `python reproduce.py` (re-analyzes the shipped 20-seed runs in about 30 seconds)
-- **Paper PDF:** [`docs/paper/paper.pdf`](docs/paper/paper.pdf)
-        """
-    )
-    if os.path.exists(PAPER_PDF):
-        with open(PAPER_PDF, "rb") as handle:
-            st.download_button("Download paper.pdf", handle, file_name="paper.pdf", mime="application/pdf")
-    st.caption(
-        "Marri & Amodeo (2023). Modeling the effects of the Wnt and mTOR signaling pathways on ASD-impacted "
-        "visual processing using neural networks to reflect population dynamics."
-    )
-
-
 def main():
     """Draw the workbench."""
     st.set_page_config(
@@ -423,12 +357,11 @@ def main():
         "illustration; the paper tab shows the published 20-seed results.</p>",
         unsafe_allow_html=True,
     )
+    st.link_button("Read paper", "app/static/paper.pdf")
     wnt_delta, ccl5_delta, learning_rate, sessions, seed = _sidebar()
     highlight = PRESET_CONDITIONS.get(matching_preset(wnt_delta, ccl5_delta))
-    lab, paper, model = st.tabs([TAB_LAB, TAB_PAPER, TAB_MODEL])
+    lab, paper = st.tabs([TAB_LAB, TAB_PAPER])
     with lab:
         _lab_tab(wnt_delta, ccl5_delta, learning_rate, sessions, seed, demo_images_available())
     with paper:
         _paper_tab(highlight)
-    with model:
-        _model_tab()

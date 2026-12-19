@@ -72,7 +72,7 @@ Command-line options are spelled out in full; abbreviations are rejected. `repro
 
 | | `python main.py` | `python -m asd_model.main` | `python reproduce.py` |
 |---|---|---|---|
-| Purpose | Open the Streamlit workbench: live lab, paper results, and the model overview. | Train and test **one** network and watch it learn. | Re-create **everything in the paper**: 4 conditions x 20 seeds x 2 image sets, statistics, tables, figures. |
+| Purpose | Open the Streamlit workbench: live lab, paper results, and a **Read paper** link. | Train and test **one** network and watch it learn. | Re-create **everything in the paper**: 4 conditions x 20 seeds x 2 image sets, statistics, tables, figures. |
 | Needs images | No. Live training uses the 24 images in `demo_images/`. | Yes, in `image_set/` ([Data](#data)) | No. It re-analyzes the finished runs shipped in `reproduce_data/`. Images are only needed with `--retrain`. |
 | Random seed | Set in the sidebar for live runs | None (runs differ) | Fixed (reruns are identical on the same library versions) |
 | Output | Interactive figures, metrics, and the paper tables | Printed loss per session and accuracy, `results/<date> results/training_loss_plot.png` and `training_loss_table.xlsx` | `figures/` and `tables/` |
